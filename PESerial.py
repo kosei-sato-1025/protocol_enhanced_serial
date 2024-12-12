@@ -150,7 +150,7 @@ class PC_PESerial():
         # データを改行まで受信
         while(1):
             if(self.serial.in_waiting != 0):
-                self.read_data[self.input_lengthinput_index] = self.serial.read(1)
+                self.read_data[self.input_index] = self.serial.read(1)
                 if(input[self.input_index]=='\n' and self.input_index == self.input_length):
                     self.input_index = 0
                     self.input_length = 255
