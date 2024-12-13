@@ -1,7 +1,6 @@
 import serial
 import struct
 
-
 class PESerial:
     """
     データフォーマット:
@@ -14,7 +13,7 @@ class PESerial:
 
     def __init__(self, port, baudrate=9600, timeout=1):
         """
-        カスタムシリアル通信ライブラリの初期化
+        プロトコル拡張シリアル通信ライブラリの初期化
         :param port: シリアルポート名 (例: 'COM3', '/dev/ttyUSB0')
         :param baudrate: 通信速度 (デフォルト: 9600)
         :param timeout: タイムアウト時間 (秒, デフォルト: 1)
@@ -32,7 +31,7 @@ class PESerial:
     def __del__(self):
         self.close()
 
-    def open(self):
+    def Open(self):
         """シリアルポートを開く"""
         if not self.serial or not self.serial.is_open:
             self.serial = serial.Serial(
@@ -40,21 +39,21 @@ class PESerial:
             )
             print(f"Serial port {self.port} opened.")
 
-    def close(self):
+    def Close(self):
         """シリアルポートを閉じる"""
         if self.serial and self.serial.is_open:
             self.serial.close()
             print(f"Serial port {self.port} closed.")
 
-    def write(self, device_id, data, type_code='B'):
+    def Write(self, id, data, type_code='B'):
         """データをシリアルポートに送信"""
         if not self.serial or not self.serial.is_open:
             raise RuntimeError("Serial port is not open.")
 
-        send_data = self.encode(device_id, data, type_code)
+        send_data = self.Encode(id, data, type_code)
         self.serial.write(send_data)
 
-    def read(self):
+    def Read(self):
         """シリアルポートからデータを受信"""
         if not self.serial or not self.serial.is_open:
             raise RuntimeError("Serial port is not open.")
@@ -64,13 +63,13 @@ class PESerial:
                 self.read_buffer[self.buffer_index] = self.serial.read(1)
                 byte = self.read_buffer[self.buffer_index]
 
-                if self.buffer_index == self.expected_length - 1 and byte == b'\n':
-                    data = self.decode(self.read_buffer[:self.expected_length])
+                if self.buffer_index == self.expected_length and byte == b'\n':
+                    data = self.Decode(self.read_buffer[:self.expected_length])
                     self._reset_buffer()
                     return data
 
                 if self.buffer_index == 1:
-                    header = self.read_buffer[1][0]  # 1バイトを取得
+                    header = self.read_buffer[1]  # 1バイトを取得
                     self.expected_length = (
                         (header >> 2) + 2
                         if (header & 0b11) == 0b01
@@ -81,7 +80,7 @@ class PESerial:
             else:
                 return None
 
-    def encode(self, device_id, data, type_code='B'):
+    def Encode(self, id, data, type_code='B'):
         """データをエンコードして送信可能な形式に変換"""
         type_map = {'B': 0b01, 'i': 0b10, 'f': 0b11}
         struct_map = {'B': '>B', 'i': '>i', 'f': '>f'}
@@ -99,11 +98,11 @@ class PESerial:
             raise ValueError("Data length exceeds maximum allowed (63).")
 
         header = (length << 2) | type_code_bin
-        return struct.pack(">B", device_id) + struct.pack(">B", header) + data_bytes + b'\n'
+        return struct.pack(">B", id) + struct.pack(">B", header) + data_bytes + b'\n'
 
-    def decode(self, read_data):
+    def Decode(self, read_data):
         """受信したデータをデコード"""
-        device_id = read_data[0]
+        id = read_data[0]
         header = read_data[1]
         length = header >> 2
         type_code_bin = header & 0b11
@@ -123,7 +122,7 @@ class PESerial:
             for i in range(0, len(data_bytes), byte_size)
         ]
 
-        return device_id, data, type_code
+        return id, data, type_code
 
     def _reset_buffer(self):
         """バッファをリセット"""

@@ -74,11 +74,11 @@ public:
 
 #ifdef MBED
 #include "mbed.h"
-class MBED_PESerial{
+class MbedPESerial{
 public:
-    MBED_PESerial(Serial &serial);
-    bool write(const PEMessage& msg);
-    bool read(PEMessage& msg);
+    MbedPESerial(Serial &serial);
+    bool Write(const PEMessage& msg);
+    bool Read(PEMessage& msg);
 private:
     Serial& serial;
     unsigned char input[256];
@@ -90,13 +90,11 @@ private:
 #ifdef HAL
 #include "stm32f4xx.h"
 #include "stm32f4_discovery.h"
-class HAL_PESerial{
+class HALPESerial{
 public:
-    HAL_PESerial(UART_HandleTypeDef *huart);
+    HALPESerial(UART_HandleTypeDef *huart);
     bool Transmit(const PEMessage& msg);
     bool Receive(PEMessage& msg);
-    bool Transmit_IT(const PEMessage& msg, UART_HandleTypeDef *_huart);
-    bool Receive_IT(PEMessage& msg, UART_HandleTypeDef *_huart);
 private:
     UART_HandleTypeDef *huart
     unsigned char output[256];
@@ -105,11 +103,11 @@ private:
     int input_size;
 };
 
-class HAL_PESerial_IT{
+class HALPESerialIT{
 public:
-    HAL_PESerial(UART_HandleTypeDef *huart);
-    bool Transmit_IT(const PEMessage& msg, UART_HandleTypeDef *_huart);
-    bool Receive_IT(PEMessage& msg, UART_HandleTypeDef *_huart);
+    HALPESerialIT(UART_HandleTypeDef *huart);
+    bool TransmitIT(const PEMessage& msg, UART_HandleTypeDef *_huart);
+    bool ReceiveIT(PEMessage& msg, UART_HandleTypeDef *_huart);
 private:
     UART_HandleTypeDef *huart
     unsigned char output[256];
