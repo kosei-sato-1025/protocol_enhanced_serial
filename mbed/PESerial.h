@@ -9,10 +9,8 @@
 #ifndef PESERIAL_H_
 #define PESERIAL_H_
 
-//#define MBED
-//#define HAL
-
 #include <cstring> // std::memcpy
+#include "mbed.h"
 
 struct PEMessage {
     PEMessage(){
@@ -35,19 +33,19 @@ struct PEMessage {
         length = _length;
         type_code = 'f';
     }
-    void setMessage(unsigned char _id, unsigned char*  _charData, int _length){
+    void SetMessage(unsigned char _id, unsigned char*  _charData, int _length){
         id = _id;
         std::memcpy(data.charData, _charData, _length);
         length = _length;
         type_code = 'B';
     }
-    void setMessage(unsigned char _id, int*  _intData, int _length){
+    void SetMessage(unsigned char _id, int*  _intData, int _length){
         id = _id;
         std::memcpy(data.intData, _intData, _length * sizeof(int));
         length = _length;
         type_code = 'i';
     }
-    void setMessage(unsigned char _id, float*  _floatData, int _length){
+    void SetMessage(unsigned char _id, float*  _floatData, int _length){
         id = _id;
         std::memcpy(data.floatData, _floatData, _length * sizeof(float));
         length = _length;
@@ -63,58 +61,20 @@ struct PEMessage {
     char type_code; // 型コード: 'B', 'i', 'f'
 };
 
-
-class PESerial {
+class PESerial{
 public:
+    PESerial(Serial &serial);
     // 書き込みメソッド
-    static bool encode(const PEMessage& msg, unsigned char* output);
-    // 読み込みメソッド
-    static bool decode(const unsigned char* input, PEMessage& msg);
-};
-
-#ifdef MBED
-#include "mbed.h"
-class MbedPESerial{
-public:
-    MbedPESerial(Serial &serial);
     bool Write(const PEMessage& msg);
+    // 読み込みメソッド
     bool Read(PEMessage& msg);
 private:
+    static bool Encode(const PEMessage& msg, unsigned char* output);
+    static bool Decode(const unsigned char* input, PEMessage& msg);
     Serial& serial;
     unsigned char input[256];
     int input_index; //今input配列の何番目を指すか
     int input_length; //受信すべき長さ
 };
-#endif
-
-#ifdef HAL
-#include "stm32f4xx.h"
-#include "stm32f4_discovery.h"
-class HALPESerial{
-public:
-    HALPESerial(UART_HandleTypeDef *huart);
-    bool Transmit(const PEMessage& msg);
-    bool Receive(PEMessage& msg);
-private:
-    UART_HandleTypeDef *huart
-    unsigned char output[256];
-    int output_size;
-    unsigned char input[256];
-    int input_size;
-};
-
-class HALPESerialIT{
-public:
-    HALPESerialIT(UART_HandleTypeDef *huart);
-    bool TransmitIT(const PEMessage& msg, UART_HandleTypeDef *_huart);
-    bool ReceiveIT(PEMessage& msg, UART_HandleTypeDef *_huart);
-private:
-    UART_HandleTypeDef *huart
-    unsigned char output[256];
-    int output_size;
-    unsigned char input[256];
-    int input_size;
-};
-#endif
 
 #endif
