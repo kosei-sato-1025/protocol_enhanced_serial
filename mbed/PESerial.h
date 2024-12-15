@@ -72,9 +72,9 @@ private:
     static bool Encode(const PEMessage& msg, unsigned char* output);
     static bool Decode(const unsigned char* input, PEMessage& msg);
     Serial& serial;
-    unsigned char input[256];
-    int input_index; //今input配列の何番目を指すか
-    int input_length; //受信すべき長さ
+    unsigned char input_buffer[256];
+    int input_buffer_index; //今input配列の何番目を指すか
+    int input_expected_length; //受信すべき長さ
 };
 
 #endif

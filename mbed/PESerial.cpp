@@ -96,7 +96,7 @@ bool PESerial::Decode(const unsigned char* input, PEMessage& msg) {
 /**
  * @brief コンストラクタ
  */
-PESerial::PESerial(Serial &_serial) : serial(_serial), input_index(0), input_length(HEADER_SIZE) {}
+PESerial::PESerial(Serial &_serial) : serial(_serial), input_buffer_index(0), input_expected_length(HEADER_SIZE) {}
 
 /**
  * @brief PEMessageをシリアル通信で送信
@@ -117,20 +117,20 @@ bool PESerial::Write(const PEMessage& msg) {
  */
 bool PESerial::Read(PEMessage& msg) {
     while (serial.readable()) {
-        input[input_index] = serial.getc();
+        input_buffer[input_buffer_index] = serial.getc();
 
-        if (input_index == 1) { // データ長を計算
-            input_length = (input[1] >> 2) * ((input[1] & 0b11) == 0b01 ? 1 : 4) + HEADER_SIZE;
+        if (input_buffer_index == 1) { // データ長を計算
+            input_expected_length = (input_buffer[1] >> 2) * ((input_buffer[1] & 0b11) == 0b01 ? 1 : 4) + HEADER_SIZE;
         }
 
-        if (input[input_index] == END_CHAR && input_index == input_length) { // 終端文字受信
-            input_index = 0;
-            input_length = HEADER_SIZE;
-            return Decode(input, msg);
+        if (input_buffer[input_buffer_index] == END_CHAR && input_buffer_index == input_expected_length) { // 終端文字受信
+            input_buffer_index = 0;
+            input_expected_length = HEADER_SIZE;
+            return Decode(input_buffer, msg);
         } 
         
-        if (++input_index >= MAX_OUTPUT_SIZE) { // バッファオーバーフロー対策
-            input_index = 0;
+        if (++input_buffer_index >= MAX_OUTPUT_SIZE) { // バッファオーバーフロー対策
+            input_buffer_index = 0;
             return false;
         }
     }

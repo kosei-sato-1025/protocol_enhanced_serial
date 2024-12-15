@@ -22,9 +22,9 @@ class PESerial:
         self.baudrate = baudrate
         self.timeout = timeout
         self.serial = None
-        self.read_buffer = [None] * 255
-        self.buffer_index = 0
-        self.expected_length = 255
+        self.input_buffer = [None] * 255
+        self.input_buffer_index = 0
+        self.input_expected_length = 255
 
         self.open()
 
@@ -60,23 +60,23 @@ class PESerial:
 
         while True:
             if self.serial.in_waiting > 0:
-                self.read_buffer[self.buffer_index] = self.serial.read(1)
-                byte = self.read_buffer[self.buffer_index]
+                self.input_buffer[self.input_buffer_index] = self.serial.read(1)
+                byte = self.input_buffer[self.input_buffer_index]
 
-                if self.buffer_index == self.expected_length and byte == b'\n':
-                    data = self.Decode(self.read_buffer[:self.expected_length])
+                if self.input_buffer_index == self.input_expected_length and byte == b'\n':
+                    data = self.Decode(self.input_buffer[:self.input_expected_length])
                     self._reset_buffer()
                     return data
 
-                if self.buffer_index == 1:
-                    header = self.read_buffer[1]  # 1バイトを取得
-                    self.expected_length = (
+                if self.input_buffer_index == 1:
+                    header = self.input_buffer[1]  # 1バイトを取得
+                    self.input_expected_length = (
                         (header >> 2) + 2
                         if (header & 0b11) == 0b01
                         else (header >> 2) * 4 + 2
                     )
 
-                self.buffer_index += 1
+                self.input_buffer_index += 1
             else:
                 return None
 
@@ -126,6 +126,6 @@ class PESerial:
 
     def _reset_buffer(self):
         """バッファをリセット"""
-        self.read_buffer = [None] * 255
-        self.buffer_index = 0
-        self.expected_length = 255
+        self.input_buffer = [None] * 255
+        self.input_buffer_index = 0
+        self.input_expected_length = 255

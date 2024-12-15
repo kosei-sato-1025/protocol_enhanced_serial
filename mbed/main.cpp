@@ -1,7 +1,7 @@
 #include <iostream>
 #include "PESerial.h"
 
-// PEMessage構造体とPECoreクラスは前述の通り
+// PEMessage構造体は前述の通り
 int main() {
     // 書き込みメッセージの作成
     unsigned char id = 1;
@@ -11,49 +11,48 @@ int main() {
     int length = 5;
 
     // PEMessage構造体のインスタンスを作成（intデータ）
-    PEMessage msg;
-    msg.setMessage(id, intData, length);
+    PEMessage write_msg;
+    write_msg.SetMessage(id, intData, length);
     //msg.setMessage(id, floatData, length);
     //msg.setMessage(id, charData, length);
 
-    // 出力用バッファ
-    unsigned char output[256];  // 十分に大きなバッファを用意
+    PESerial pc(serial);
 
     // メッセージの書き込み
-    if (PECore::encode(msg, output)) {
+    if (pc.Write(write_msg)) {
         printf("書き込み成功！\n");
     } else {
         std::cout << "書き込みエラー" << std::endl;
     }
 
     // 読み込みメッセージの作成
-    PEMessage readMsg;
+    PEMessage read_msg;
 
     // メッセージの読み込み
-    if (PECore::decode(output, readMsg)) {
-        std::cout << "読み込み成功！ID: " << (int)readMsg.id << std::endl;
-        std::cout << "データの長さ: " << readMsg.length << std::endl;
-        std::cout << "型コード: " << readMsg.type_code << std::endl;
+    if (pc.Read(read_msg)){
+        std::cout << "読み込み成功！ID: " << (int)read_msg.id << std::endl;
+        std::cout << "データの長さ: " << read_msg.length << std::endl;
+        std::cout << "型コード: " << read_msg.type_code << std::endl;
 
         // データの表示 (int型データ)
-        if (readMsg.type_code == 'i') {
+        if (read_msg.type_code == 'i') {
             std::cout << "データ（int配列）: ";
-            for (int i = 0; i < readMsg.length; ++i) {
-                std::cout << readMsg.data.intData[i] << " ";
+            for (int i = 0; i < read_msg.length; ++i) {
+                std::cout << read_msg.data.intData[i] << " ";
             }
             std::cout << std::endl;
         }
-        else if (readMsg.type_code == 'f') {
+        else if (read_msg.type_code == 'f') {
             std::cout << "データ（float配列）: ";
-            for (int i = 0; i < readMsg.length; ++i) {
-                std::cout << readMsg.data.floatData[i] << " ";
+            for (int i = 0; i < read_msg.length; ++i) {
+                std::cout << read_msg.data.floatData[i] << " ";
             }
             std::cout << std::endl;
         }
-        else if (readMsg.type_code == 'B') {
+        else if (read_msg.type_code == 'B') {
             std::cout << "データ（char配列）: ";
-            for (int i = 0; i < readMsg.length; ++i) {
-                std::cout << readMsg.data.charData[i] << " ";
+            for (int i = 0; i < read_msg.length; ++i) {
+                std::cout << read_msg.data.charData[i] << " ";
             }
             std::cout << std::endl;
         }
