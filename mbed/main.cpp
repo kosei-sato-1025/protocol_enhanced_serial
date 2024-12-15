@@ -1,6 +1,8 @@
 #include <iostream>
 #include "PESerial.h"
 
+
+//fff
 // PEMessage構造体とPECoreクラスは前述の通り
 int main() {
     // 書き込みメッセージの作成
