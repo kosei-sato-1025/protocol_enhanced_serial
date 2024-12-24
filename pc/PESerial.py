@@ -22,21 +22,17 @@ class PESerial:
         self.baudrate = baudrate
         self.timeout = timeout
         self.serial = None
-        self.input_buffer = [None] * 255
-        self.input_buffer_index = 0
-        self.input_expected_length = 255
+        self.input_buffer = b''
 
-        self.open()
+        self.Open()
 
     def __del__(self):
-        self.close()
+        self.Close()
 
     def Open(self):
         """シリアルポートを開く"""
         if not self.serial or not self.serial.is_open:
-            self.serial = serial.Serial(
-                port=self.port, baudrate=self.baudrate, timeout=self.timeout
-            )
+            self.serial = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=self.timeout)
             print(f"Serial port {self.port} opened.")
 
     def Close(self):
@@ -51,45 +47,34 @@ class PESerial:
             raise RuntimeError("Serial port is not open.")
 
         send_data = self.Encode(id, data, type_code)
-        self.serial.write(send_data)
+        return self.serial.write(send_data)
 
     def Read(self):
         """シリアルポートからデータを受信"""
         if not self.serial or not self.serial.is_open:
             raise RuntimeError("Serial port is not open.")
-
-        while True:
-            if self.serial.in_waiting > 0:
-                self.input_buffer[self.input_buffer_index] = self.serial.read(1)
-                byte = self.input_buffer[self.input_buffer_index]
-
-                if self.input_buffer_index == self.input_expected_length and byte == b'\n':
-                    data = self.Decode(self.input_buffer[:self.input_expected_length])
-                    self._reset_buffer()
+        
+        while(1):
+            if(self.serial.in_waiting != 0):
+                self.input_buffer = self.input_buffer + self.serial.readline()
+                length =  (self.input_buffer[1]>>2) + 3 if (self.input_buffer[1] & 0b11) == 0b01 else (self.input_buffer[1]>>2)*4 + 3
+                if(length == len(self.input_buffer)):
+                    data =  self.Decode(self.input_buffer)
+                    self.input_buffer  = b''
                     return data
-
-                if self.input_buffer_index == 1:
-                    header = self.input_buffer[1]  # 1バイトを取得
-                    self.input_expected_length = (
-                        (header >> 2) + 2
-                        if (header & 0b11) == 0b01
-                        else (header >> 2) * 4 + 2
-                    )
-
-                self.input_buffer_index += 1
+                elif(length < len(self.input_buffer)):
+                    self.input_buffer  = b''
             else:
-                return None
+                return False
 
     def Encode(self, id, data, type_code='B'):
         """データをエンコードして送信可能な形式に変換"""
-        type_map = {'B': 0b01, 'i': 0b10, 'f': 0b11}
-        struct_map = {'B': '>B', 'i': '>i', 'f': '>f'}
+        type_map = {'B': (0b01,'>B'), 'i': (0b10,'>i'), 'f': (0b11,'>f')}
 
         if type_code not in type_map:
             raise ValueError("Unsupported type code.")
 
-        type_code_bin = type_map[type_code]
-        struct_fmt = struct_map[type_code]
+        type_code_bin, struct_fmt = type_map[type_code]
 
         data_bytes = b''.join(struct.pack(struct_fmt, d) for d in data)
 
@@ -123,9 +108,3 @@ class PESerial:
         ]
 
         return id, data, type_code
-
-    def _reset_buffer(self):
-        """バッファをリセット"""
-        self.input_buffer = [None] * 255
-        self.input_buffer_index = 0
-        self.input_expected_length = 255
