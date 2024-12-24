@@ -17,8 +17,5 @@ int main(){
 		if(pc.Read(msg)){
 			pc.Write(msg);
 		}
-		//pc.serial.printf("%d %d %d %d %d\n", msg.id, msg.data.charData[0], msg.data.charData[1], msg.data.charData[2], msg.data.charData[3]);
-		//pc.Write(PEMessage(msg.id, msg.data.charData, msg.length));
-		//pc.Write(PEMessage(0xFF, st, 4));
 	}
 }
