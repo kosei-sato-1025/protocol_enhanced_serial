@@ -60,6 +60,8 @@ class PESerial:
         while(1):
             if(self.serial.in_waiting != 0):
                 self.input_buffer = self.input_buffer + self.serial.readline()
+                if(len(self.input_buffer)<1):
+                    continue
                 length =  (self.input_buffer[1]>>2) + 3 if (self.input_buffer[1] & 0b11) == 0b01 else (self.input_buffer[1]>>2)*4 + 3
                 if(length == len(self.input_buffer)):
                     data =  self.Decode(self.input_buffer)

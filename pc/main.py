@@ -11,5 +11,3 @@ mbed = PESerial('/dev/tty.usbmodem1102', 9600, 1)
 while(1):
     mbed.Write(0xFF, [0xEE, 0xFE, 0x0a, 0x0a], 'B')
     print(mbed.Read())
-
-
