@@ -47,7 +47,10 @@ class PESerial:
             raise RuntimeError("Serial port is not open.")
 
         send_data = self.Encode(id, data, type_code)
-        return self.serial.write(send_data)
+        if send_data == False:
+            return False
+        else:
+            return self.serial.write(send_data)
 
     def Read(self):
         """シリアルポートからデータを受信"""
@@ -72,7 +75,7 @@ class PESerial:
         type_map = {'B': (0b01,'>B'), 'i': (0b10,'>i'), 'f': (0b11,'>f')}
 
         if type_code not in type_map:
-            raise ValueError("Unsupported type code.")
+            return False
 
         type_code_bin, struct_fmt = type_map[type_code]
 
@@ -80,7 +83,7 @@ class PESerial:
 
         length = len(data)
         if length > 0b111111:  # 最大63
-            raise ValueError("Data length exceeds maximum allowed (63).")
+            return False
 
         header = (length << 2) | type_code_bin
         return struct.pack(">B", id) + struct.pack(">B", header) + data_bytes + b'\n'
@@ -96,11 +99,11 @@ class PESerial:
         type_map = {0b01: ('B', '>B', 1), 0b10: ('i', '>i', 4), 0b11: ('f', '>f', 4)}
 
         if type_code_bin not in type_map:
-            raise ValueError("Unsupported type code.")
+            return False
 
         type_code, struct_fmt, byte_size = type_map[type_code_bin]
         if len(data_bytes) != length * byte_size:
-            raise ValueError("Invalid data length.")
+            return False
 
         data = [
             struct.unpack(struct_fmt, data_bytes[i : i + byte_size])[0]
