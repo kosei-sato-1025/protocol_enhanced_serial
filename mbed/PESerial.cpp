@@ -3,7 +3,7 @@
  * 
  *  Created on: 2024/12/8
  *      Author: K.Sato
- *      version: 1.0
+ *      version: 2.0
  */
 
 #include "PESerial.h"
@@ -11,55 +11,83 @@
 /**
  * @brief コンストラクタ
  */
-PESerial::PESerial(Serial &_serial) : serial(_serial), input_buffer_index(0), input_expected_length(2) {}
+PESerial::PESerial(Serial &_serial) : serial(_serial){}
 
 /**
- * @brief PEMessageをシリアル通信で送信
+ * @brief 
  */
-bool PESerial::Write(const PEMessage& msg) {
-    unsigned char output[255];
-    if (!Encode(msg, output)){
-    	return false;
+bool PESerial::write_row_data(const unsigned char* output, int output_length) {
+    for(int i; i<output_length; i++){
+        if(output[i] == ESC){
+            serial.putc(ESC);
+            serial.putc(ESC_ESC);
+        }
+        else if(output[i] == END){
+            serial.putc(END);
+            serial.putc(ESC_END);
+        }
+        else{
+            serial.putc(output[i]);
+        }
     }
-
-    int total_length = 2 + ((msg.type_code == 'B') ? msg.length : msg.length * 4) + 1;
-    for (int i = 0; i < total_length; ++i) {
-        serial.putc(output[i]);
-    }
+    serial.putc(END);
     return true;
 }
 
 /**
- * @brief シリアル通信からPEMessageを読み込む
+ * @brief
  */
-bool PESerial::Read(PEMessage& msg) {
+int PESerial::read_row_data(unsigned char* input) {
     while (serial.readable()) {
-        input_buffer[input_buffer_index] = serial.getc();
+        input_buf[input_sp] = serial.getc();
 
-        if (input_buffer_index == 1) { // データ長を計算
-            input_expected_length = (input_buffer[1] >> 2) * ((input_buffer[1] & 0b11) == 0b01 ? 1 : 4) + 2;
+        // 終端処理
+        if (input_buf[input_sp] == END) { // データ長を計算
+            int temp_sp = input_sp;
+            input_sp = 0;
+            input = input_buf;
+            return temp_sp + 1;
         }
 
-        if (input_buffer[input_buffer_index] == '\n' && input_buffer_index == input_expected_length) { // 終端文字受信
-            input_buffer_index = 0;
-            input_expected_length = 255;
-            return Decode(input_buffer, msg);
+        // エスケープ処理
+        else if (input_buf[input_sp] == ESC) {
+            escape_mode = 1;
+        }
+        
+        else if (input_buf[input_sp] == ESC_END && escape_mode == 1) {
+            input_buf[input_sp] == END;
         }
 
-        if (++input_buffer_index >= 255) { // バッファオーバーフロー対策
-            input_buffer_index = 0;
+        else if (input_buf[input_sp] == ESC_ESC && escape_mode == 1) {
+            input_buf[input_sp] == ESC;
+        }
+
+        else if(escape_mode == 1){
+            escape_mode == 0;
+            input_sp = 0;
             return false;
+        }
+
+        // その他
+        else {
+            if(input_sp >= MAX_LEN-1){
+                input_sp = 0;
+                return false;
+            }
+
+            input_sp++;
         }
     }
     return false;
 }
 
 /**
- * @brief データをエンコードして送信バッファに格納
+ * @brief 
  */
-bool PESerial::Encode(const PEMessage& msg, unsigned char* output) {
+bool PESerial::write(const PEMessage& msg) {
     if (msg.length > 63) return false; // 最大長を超える場合はエラー
 
+    unsigned char output[256];
     switch (msg.type_code) {
         case 'B': // char型
             output[1] = 0b01;
@@ -88,17 +116,27 @@ bool PESerial::Encode(const PEMessage& msg, unsigned char* output) {
     }
     output[0] = msg.id; // ID設定
     output[1] |= msg.length << 2;
-    output[2 + msg.length * ((msg.type_code == 'B') ? 1 : 4)] = '\n'; // 終端文字
-    return true;
+    int output_length = 2 + msg.length * ((msg.type_code == 'B') ? 1 : 4);
+    return write_row_data(output, output_length);
 }
 
 /**
- * @brief 入力データをデコードしてPEMessageに格納
+ * @brief 
  */
-bool PESerial::Decode(const unsigned char* input, PEMessage& msg) {
+bool PESerial::read(PEMessage& msg) {
+    unsigned char input[256];
+    int input_length = read_row_data(input);
+    if(input_length <=2){
+        return false;
+    }
+
     int id = input[0];
     int length = input[1] >> 2;
     unsigned char typeCode = input[1] & 0b11;
+
+    if (input_length != 2 + length * ((typeCode==0b01) ? 1 : 4)){
+        return false;
+    }
 
     switch (typeCode) {
         case 0b01: // char型

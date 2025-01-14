@@ -3,7 +3,7 @@
  *
  *  Created on: 2024/12/8
  *      Author: K.Sato
- *      version: 1.0
+ *      version: 2.0
  */
 
 #ifndef PESERIAL_H_
@@ -65,16 +65,21 @@ class PESerial{
 public:
     PESerial(Serial &serial);
     // 書き込みメソッド
-    bool Write(const PEMessage& msg);
+    bool write(const PEMessage& msg);
     // 読み込みメソッド
-    bool Read(PEMessage& msg);
+    bool read(PEMessage& msg);
 private:
-    static bool Encode(const PEMessage& msg, unsigned char* output);
-    static bool Decode(const unsigned char* input, PEMessage& msg);
+    bool write_row_data(const unsigned char* output, int output_lenght);
+    int read_row_data(unsigned char* input);
     Serial& serial;
-    unsigned char input_buffer[256];
-    int input_buffer_index; //今input配列の何番目を指すか
-    int input_expected_length; //受信すべき長さ
+    const unsigned char END = 0x1A;
+    const unsigned char ESC = 0x1B;
+    const unsigned char ESC_END = 0xFA;
+    const unsigned char ESC_ESC = 0xFB;
+    bool escape_mode = 0;
+    const int MAX_LEN = 256;
+    unsigned char input_buf[256];
+    int input_sp; //今input配列の何番目を指すか
 };
 
 #endif

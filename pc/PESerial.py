@@ -22,81 +22,115 @@ class PESerial:
         self.baudrate = baudrate
         self.timeout = timeout
         self.serial = None
-        self.input_buffer = b''
 
-        self.Open()
+        self.END = b'\x1A'
+        self.ESC = b'\x1B'
+        self.ESC_END = b'\xFA'
+        self.ESC_ESC = b'\xFB'
+        self.escape_mode = 0
+        self.MAX_LEN = 256
+        self.input_buf = [0] * self.MAX_LEN
+        self.input_sp = 0
+
+        self.open()
 
     def __del__(self):
-        self.Close()
+        self.close()
 
-    def Open(self):
+    def open(self):
         """シリアルポートを開く"""
         if not self.serial or not self.serial.is_open:
             self.serial = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=self.timeout)
             print(f"Serial port {self.port} opened.")
 
-    def Close(self):
+            # 読み取り位置を揃える
+            while self.read_row_data() == False :
+                pass
+
+    def close(self):
         """シリアルポートを閉じる"""
         if self.serial and self.serial.is_open:
             self.serial.close()
             print(f"Serial port {self.port} closed.")
 
-    def Write(self, id, data, type_code='B'):
-        """データをシリアルポートに送信"""
-        if not self.serial or not self.serial.is_open:
-            raise RuntimeError("Serial port is not open.")
-
-        send_data = self.Encode(id, data, type_code)
-        if send_data == False:
-            return False
-        else:
-            return self.serial.write(send_data)
-
-    def Read(self):
+    def read_row_data(self):
         """シリアルポートからデータを受信"""
         if not self.serial or not self.serial.is_open:
             raise RuntimeError("Serial port is not open.")
         
-        while(1):
-            if(self.serial.in_waiting != 0):
-                self.input_buffer = self.input_buffer + self.serial.readline()
-                if(len(self.input_buffer)<1):
-                    continue
-                length =  (self.input_buffer[1]>>2) + 3 if (self.input_buffer[1] & 0b11) == 0b01 else (self.input_buffer[1]>>2)*4 + 3
-                if(length == len(self.input_buffer)):
-                    data =  self.Decode(self.input_buffer)
-                    self.input_buffer  = b''
-                    return data
-                elif(length < len(self.input_buffer)):
-                    self.input_buffer  = b''
+        while True:
+            if self.serial.in_waiting > 0:  # データが受信された場合
+                self.input_buf[self.input_sp] = self.serial.read(1)  # 1バイト読み込む
+
+                # 終端処理
+                if self.input_buf[self.input_sp] == self.END:
+                    temp_sp = self.input_sp
+                    self.input_sp = 0
+                    return self.input_buf[:temp_sp]
+                
+                # エスケープ処理             
+                elif self.input[self.input_sp] == self.ESC:
+                    self.escape_mode = 1
+
+                elif self.input[self.input_sp] == self.ESC_END and self.escape_mode == 1:
+                    self.input_buf[self.input_sp] = self.END
+                    self.escape_mode = 0
+            
+                elif self.input[self.input_sp] == self.ESC_ESC and self.escape_mode == 1:
+                    self.input_buf[self.input_sp] = self.ESC
+                    self.escape_mode = 0
+
+                elif self.escape_mode == 1:
+                    self.escape_mode = 0
+                    self.input_sp = 0
+                    return False
+            
+                # それ以外
+                else:
+                    if self.input_sp >= self.MAX_LEN-1:
+                        self.input_sp = 0
+                        return False
+                    
+                    self.input_sp += 1
+        
             else:
                 return False
+    
+    def write_row_data(self, output):
+        """データをシリアルポートに送信"""
+        if not self.serial or not self.serial.is_open:
+            raise RuntimeError("Serial port is not open.")
+        
+        for data in output:
+            # エスケープ処理
+            if data == self.ESC:
+                self.serial.write(self.ESC)
+                self.serial.write(self.ESC_ESC)
 
-    def Encode(self, id, data, type_code='B'):
-        """データをエンコードして送信可能な形式に変換"""
-        type_map = {'B': (0b01,'>B'), 'i': (0b10,'>i'), 'f': (0b11,'>f')}
+            elif data == self.END:
+                self.serial.write(self.ESC)
+                self.serial.write(self.ESC_END)
+            
+            #　それ以外
+            else:
+                self.serial.write(data)
 
-        if type_code not in type_map:
+            # 終端処理
+            self.serial.write(self.END)
+
+    def read(self):
+        input = self.read_row_data()
+
+        if input == False:
+            return False
+        elif len(input) <= 2:
             return False
 
-        type_code_bin, struct_fmt = type_map[type_code]
-
-        data_bytes = b''.join(struct.pack(struct_fmt, d) for d in data)
-
-        length = len(data)
-        if length > 0b111111:  # 最大63
-            return False
-
-        header = (length << 2) | type_code_bin
-        return struct.pack(">B", id) + struct.pack(">B", header) + data_bytes + b'\n'
-
-    def Decode(self, read_data):
-        """受信したデータをデコード"""
-        id = read_data[0]
-        header = read_data[1]
+        id = input[0]
+        header = input[1]
         length = header >> 2
         type_code_bin = header & 0b11
-        data_bytes = read_data[2:-1]
+        data_bytes = input[2:-1]
 
         type_map = {0b01: ('B', '>B', 1), 0b10: ('i', '>i', 4), 0b11: ('f', '>f', 4)}
 
@@ -113,3 +147,24 @@ class PESerial:
         ]
 
         return id, data, type_code
+    
+    def write(self, id, data, type_code='B'):
+        type_map = {'B': (0b01,'>B'), 'i': (0b10,'>i'), 'f': (0b11,'>f')}
+
+        if type_code not in type_map:
+            return False
+
+        type_code_bin, struct_fmt = type_map[type_code]
+
+        data_bytes = b''.join(struct.pack(struct_fmt, d) for d in data)
+
+        length = len(data)
+        if length > 0b111111:  # 最大63
+            return False
+
+        header = (length << 2) | type_code_bin
+
+        output = struct.pack(">B", id) + struct.pack(">B", header) + data_bytes
+
+        self.write_row_data(output)
+
