@@ -1,3 +1,4 @@
+
 /*
  * PESerial.h
  *
@@ -68,18 +69,18 @@ public:
     bool write(const PEMessage& msg);
     // 読み込みメソッド
     bool read(PEMessage& msg);
-private:
     bool write_row_data(const unsigned char* output, int output_lenght);
-    int read_row_data(unsigned char* input);
-    Serial& serial;
-    const unsigned char END = 0x1A;
-    const unsigned char ESC = 0x1B;
-    const unsigned char ESC_END = 0xFA;
-    const unsigned char ESC_ESC = 0xFB;
-    bool escape_mode = 0;
-    const int MAX_LEN = 256;
+    int read_row_data();
     unsigned char input_buf[256];
-    int input_sp; //今input配列の何番目を指すか
+private:
+    Serial& serial;
+    unsigned char END;
+    unsigned char ESC;
+    unsigned char ESC_END;
+    unsigned char ESC_ESC;
+    bool escape_mode;
+    int MAX_LEN;
+    int input_buf_sp; //今input配列の何番目を指すか
 };
 
 #endif

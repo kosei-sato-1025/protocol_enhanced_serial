@@ -1,21 +1,25 @@
 #include "mbed.h"
 #include "PESerial.h"
 #include "QEI.h"
+#include "general_lib.h"
 
 Serial serial(USBTX, USBRX);
 PESerial pc(serial);
-QEI encoder(p9,p10,NC,624,QEI::X4_ENCODING);
+QEI encoder(p28,p27,NC,0,QEI::X4_ENCODING);
 
-float enc[1];
-unsigned char st[4]={0xee, 0xfe, 0x33, 0x55};
+int enc[1];
 
 int main(){
-	serial.baud(9600);
+	serial.baud(115200);
 	PEMessage msg;
 	while(true){
-		enc[0]=(encoder.getPulses())/1000;
-		if(pc.Read(msg)){
-			pc.Write(msg);
+		AdjustCycle(10000);
+
+		enc[0]=encoder.getPulses();
+		pc.write(PEMessage(0x01, enc, 1));
+
+		if(pc.read(msg)){
+			pc.write(msg);
 		}
 	}
 }

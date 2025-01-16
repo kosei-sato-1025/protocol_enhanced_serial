@@ -23,10 +23,10 @@ class PESerial:
         self.timeout = timeout
         self.serial = None
 
-        self.END = b'\x1A'
-        self.ESC = b'\x1B'
-        self.ESC_END = b'\xFA'
-        self.ESC_ESC = b'\xFB'
+        self.END = b'\x23'
+        self.ESC = b'\x24'
+        self.ESC_END = b'\x25'
+        self.ESC_ESC = b'\x26'
         self.escape_mode = 0
         self.MAX_LEN = 256
         self.input_buf = [0] * self.MAX_LEN
@@ -42,10 +42,6 @@ class PESerial:
         if not self.serial or not self.serial.is_open:
             self.serial = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=self.timeout)
             print(f"Serial port {self.port} opened.")
-
-            # 読み取り位置を揃える
-            while self.read_row_data() == False :
-                pass
 
     def close(self):
         """シリアルポートを閉じる"""
@@ -66,18 +62,20 @@ class PESerial:
                 if self.input_buf[self.input_sp] == self.END:
                     temp_sp = self.input_sp
                     self.input_sp = 0
-                    return self.input_buf[:temp_sp]
+                    return  b''.join(self.input_buf[:temp_sp])
                 
                 # エスケープ処理             
-                elif self.input[self.input_sp] == self.ESC:
+                elif self.input_buf[self.input_sp] == self.ESC:
                     self.escape_mode = 1
 
-                elif self.input[self.input_sp] == self.ESC_END and self.escape_mode == 1:
+                elif self.input_buf[self.input_sp] == self.ESC_END and self.escape_mode == 1:
                     self.input_buf[self.input_sp] = self.END
+                    self.input_sp += 1
                     self.escape_mode = 0
             
-                elif self.input[self.input_sp] == self.ESC_ESC and self.escape_mode == 1:
+                elif self.input_buf[self.input_sp] == self.ESC_ESC and self.escape_mode == 1:
                     self.input_buf[self.input_sp] = self.ESC
+                    self.input_sp += 1
                     self.escape_mode = 0
 
                 elif self.escape_mode == 1:
@@ -102,6 +100,7 @@ class PESerial:
             raise RuntimeError("Serial port is not open.")
         
         for data in output:
+            data = struct.pack('>B', data)
             # エスケープ処理
             if data == self.ESC:
                 self.serial.write(self.ESC)
@@ -115,8 +114,8 @@ class PESerial:
             else:
                 self.serial.write(data)
 
-            # 終端処理
-            self.serial.write(self.END)
+        # 終端処理
+        self.serial.write(self.END)
 
     def read(self):
         input = self.read_row_data()
@@ -130,7 +129,7 @@ class PESerial:
         header = input[1]
         length = header >> 2
         type_code_bin = header & 0b11
-        data_bytes = input[2:-1]
+        data_bytes = input[2:]
 
         type_map = {0b01: ('B', '>B', 1), 0b10: ('i', '>i', 4), 0b11: ('f', '>f', 4)}
 
@@ -138,6 +137,7 @@ class PESerial:
             return False
 
         type_code, struct_fmt, byte_size = type_map[type_code_bin]
+
         if len(data_bytes) != length * byte_size:
             return False
 

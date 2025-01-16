@@ -1,6 +1,29 @@
 from PESerial import PESerial
+import time
 
-mbed = PESerial('/dev/tty.usbmodem1102', 9600, 1)
+def AdjustCycle(t_s):
+    start_time = getattr(AdjustCycle, "static_count", 0)
+    while True:
+        now_time = time.time()
+        if now_time - start_time > t_s:
+            start_time = now_time
+            setattr(AdjustCycle, "static_count", start_time)
+            break
+
+
+mbed = PESerial('/dev/tty.usbmodem1102', 115200, 1)
+
+n = 0
+
 while(1):
-    mbed.write(0xFF, [0xEE, 0xFE, 0x0a, 0x0a], 'B')
-    print(mbed.read())
+    AdjustCycle(0.01)
+
+    if(n>=60000):
+        n=0
+    else:
+        n+=1
+    mbed.write(0x00, [n], 'i') #書き込み方法
+
+    rmsg = mbed.read() #読み込み方法
+    if(rmsg != False):
+        print(rmsg)

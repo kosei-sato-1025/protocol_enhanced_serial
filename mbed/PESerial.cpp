@@ -11,19 +11,26 @@
 /**
  * @brief コンストラクタ
  */
-PESerial::PESerial(Serial &_serial) : serial(_serial){}
+PESerial::PESerial(Serial &_serial) : serial(_serial){
+    END = 0x23;
+    ESC = 0x24;
+    ESC_END = 0x25;
+    ESC_ESC = 0x26;
+    escape_mode = 0;
+    MAX_LEN = 256;
+}
 
 /**
- * @brief 
+ * @brief
  */
 bool PESerial::write_row_data(const unsigned char* output, int output_length) {
-    for(int i; i<output_length; i++){
+    for(int i=0; i<output_length; i++){
         if(output[i] == ESC){
             serial.putc(ESC);
             serial.putc(ESC_ESC);
         }
         else if(output[i] == END){
-            serial.putc(END);
+            serial.putc(ESC);
             serial.putc(ESC_END);
         }
         else{
@@ -37,52 +44,59 @@ bool PESerial::write_row_data(const unsigned char* output, int output_length) {
 /**
  * @brief
  */
-int PESerial::read_row_data(unsigned char* input) {
-    while (serial.readable()) {
-        input_buf[input_sp] = serial.getc();
+int PESerial::read_row_data(){
+	while(1){
+		if(serial.readable()){
+	        input_buf[input_buf_sp] = serial.getc();
 
-        // 終端処理
-        if (input_buf[input_sp] == END) { // データ長を計算
-            int temp_sp = input_sp;
-            input_sp = 0;
-            input = input_buf;
-            return temp_sp + 1;
-        }
+	        // 終端処理
+	        if (input_buf[input_buf_sp] == END) { // データ長を計算
+	        	int temp_sp = input_buf_sp;
+	            input_buf_sp = 0;
+	            return temp_sp;
+	        }
 
-        // エスケープ処理
-        else if (input_buf[input_sp] == ESC) {
-            escape_mode = 1;
-        }
-        
-        else if (input_buf[input_sp] == ESC_END && escape_mode == 1) {
-            input_buf[input_sp] == END;
-        }
+	        // エスケープ処理
+	        else if (input_buf[input_buf_sp] == ESC) {
+	            escape_mode = 1;
+	        }
 
-        else if (input_buf[input_sp] == ESC_ESC && escape_mode == 1) {
-            input_buf[input_sp] == ESC;
-        }
+	        else if (input_buf[input_buf_sp] == ESC_END && escape_mode == 1) {
+	            input_buf[input_buf_sp] = END;
+	            input_buf_sp++;
+	            escape_mode = 0;
+	        }
 
-        else if(escape_mode == 1){
-            escape_mode == 0;
-            input_sp = 0;
-            return false;
-        }
+	        else if (input_buf[input_buf_sp] == ESC_ESC && escape_mode == 1) {
+	            input_buf[input_buf_sp] = ESC;
+	            input_buf_sp++;
+	            escape_mode = 0;
+	        }
 
-        // その他
-        else {
-            if(input_sp >= MAX_LEN-1){
-                input_sp = 0;
-                return false;
-            }
+	        else if(escape_mode == 1){
+	            escape_mode = 0;
+	            input_buf_sp = 0;
+	            return false;
+	        }
 
-            input_sp++;
-        }
-    }
-    return false;
+	        // その他
+	        else {
+	            if(input_buf_sp >= MAX_LEN-1){
+	                input_buf_sp = 0;
+	                return false;
+	            }
+
+	            input_buf_sp++;
+	        }
+		}
+		else{
+			return false;
+		}
+	}
 }
 
 /**
- * @brief 
+ * @brief
  */
 bool PESerial::write(const PEMessage& msg) {
     if (msg.length > 63) return false; // 最大長を超える場合はエラー
@@ -121,18 +135,17 @@ bool PESerial::write(const PEMessage& msg) {
 }
 
 /**
- * @brief 
+ * @brief
  */
 bool PESerial::read(PEMessage& msg) {
-    unsigned char input[256];
-    int input_length = read_row_data(input);
+    int input_length = read_row_data();
     if(input_length <=2){
         return false;
     }
 
-    int id = input[0];
-    int length = input[1] >> 2;
-    unsigned char typeCode = input[1] & 0b11;
+    int id = input_buf[0];
+    int length = input_buf[1] >> 2;
+    unsigned char typeCode = input_buf[1] & 0b11;
 
     if (input_length != 2 + length * ((typeCode==0b01) ? 1 : 4)){
         return false;
@@ -141,24 +154,24 @@ bool PESerial::read(PEMessage& msg) {
     switch (typeCode) {
         case 0b01: // char型
             msg.type_code = 'B';
-            std::memcpy(msg.data.charData, &input[2], length);
+            std::memcpy(msg.data.charData, &input_buf[2], length);
             break;
         case 0b10: // int型
             msg.type_code = 'i';
             for (int i = 0; i < length; ++i) {
-                msg.data.intData[i] = (input[2 + i * 4] << 24) |
-                                      (input[2 + i * 4 + 1] << 16) |
-                                      (input[2 + i * 4 + 2] << 8) |
-                                      input[2 + i * 4 + 3];
+                msg.data.intData[i] = (input_buf[2 + i * 4] << 24) |
+                                      (input_buf[2 + i * 4 + 1] << 16) |
+                                      (input_buf[2 + i * 4 + 2] << 8) |
+                                      input_buf[2 + i * 4 + 3];
             }
             break;
         case 0b11: // float型
             msg.type_code = 'f';
             for (int i = 0; i < length; ++i) {
-                int temp = (input[2 + i * 4] << 24) |
-                           (input[2 + i * 4 + 1] << 16) |
-                           (input[2 + i * 4 + 2] << 8) |
-                           input[2 + i * 4 + 3];
+                int temp = (input_buf[2 + i * 4] << 24) |
+                           (input_buf[2 + i * 4 + 1] << 16) |
+                           (input_buf[2 + i * 4 + 2] << 8) |
+                           input_buf[2 + i * 4 + 3];
                 msg.data.floatData[i] =  *((float*)(&temp));
             }
             break;
