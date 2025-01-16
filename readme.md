@@ -1,4 +1,4 @@
-# Protocol_enhanced_serial
+# protocol_enhanced_serial
 
 マイコンとPCの間の通信を行うためのライブラリ
 
