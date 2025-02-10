@@ -22,8 +22,8 @@ while(1):
         n=0
     else:
         n+=1
-    mbed.write(0x00, [n], 'i') #書き込み方法
+    mbed.Write(0x00, [n], 'i') #書き込み方法
 
-    rmsg = mbed.read() #読み込み方法
+    rmsg = mbed.Read() #読み込み方法
     if(rmsg != False):
         print(rmsg)

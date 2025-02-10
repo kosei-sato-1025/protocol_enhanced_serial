@@ -32,24 +32,24 @@ class PESerial:
         self.input_buf = [0] * self.MAX_LEN
         self.input_sp = 0
 
-        self.open()
+        self.Open()
 
     def __del__(self):
-        self.close()
+        self.Close()
 
-    def open(self):
+    def Open(self):
         """シリアルポートを開く"""
         if not self.serial or not self.serial.is_open:
             self.serial = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=self.timeout)
             print(f"Serial port {self.port} opened.")
 
-    def close(self):
+    def Close(self):
         """シリアルポートを閉じる"""
         if self.serial and self.serial.is_open:
             self.serial.close()
             print(f"Serial port {self.port} closed.")
 
-    def read_row_data(self):
+    def ReadRowData(self):
         """シリアルポートからデータを受信"""
         if not self.serial or not self.serial.is_open:
             raise RuntimeError("Serial port is not open.")
@@ -94,7 +94,7 @@ class PESerial:
             else:
                 return False
     
-    def write_row_data(self, output):
+    def WriteRowData(self, output):
         """データをシリアルポートに送信"""
         if not self.serial or not self.serial.is_open:
             raise RuntimeError("Serial port is not open.")
@@ -117,8 +117,8 @@ class PESerial:
         # 終端処理
         self.serial.write(self.END)
 
-    def read(self):
-        input = self.read_row_data()
+    def Read(self):
+        input = self.ReadRowData()
 
         if input == False:
             return False
@@ -148,7 +148,7 @@ class PESerial:
 
         return id, data, type_code
     
-    def write(self, id, data, type_code='B'):
+    def Write(self, id, data, type_code='B'):
         type_map = {'B': (0b01,'>B'), 'i': (0b10,'>i'), 'f': (0b11,'>f')}
 
         if type_code not in type_map:
@@ -166,5 +166,5 @@ class PESerial:
 
         output = struct.pack(">B", id) + struct.pack(">B", header) + data_bytes
 
-        self.write_row_data(output)
+        self.WriteRowData(output)
 
