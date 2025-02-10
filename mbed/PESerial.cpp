@@ -1,3 +1,4 @@
+
 /*
  * PESerial.cpp
  *
@@ -11,8 +12,9 @@
 /**
  * @brief コンストラクタ
  */
-PESerial::PESerial(Serial &_serial) : serial(_serial)
+PESerial::PESerial(PinName tx, PinName rx, int _baud) : serial(new Serial(tx, rx))
 {
+	serial->baud(_baud);
     END = 0x23;
     ESC = 0x24;
     ESC_END = 0x25;
@@ -30,20 +32,20 @@ bool PESerial::WriteRowData(const unsigned char *output, int output_length)
     {
         if (output[i] == ESC)
         {
-            serial.putc(ESC);
-            serial.putc(ESC_ESC);
+            serial->putc(ESC);
+            serial->putc(ESC_ESC);
         }
         else if (output[i] == END)
         {
-            serial.putc(ESC);
-            serial.putc(ESC_END);
+            serial->putc(ESC);
+            serial->putc(ESC_END);
         }
         else
         {
-            serial.putc(output[i]);
+            serial->putc(output[i]);
         }
     }
-    serial.putc(END);
+    serial->putc(END);
     return true;
 }
 
@@ -54,9 +56,9 @@ int PESerial::ReadRowData()
 {
     while (1)
     {
-        if (serial.readable())
+        if (serial->readable())
         {
-            input_buf[input_buf_sp] = serial.getc();
+            input_buf[input_buf_sp] = serial->getc();
 
             // 終端処理
             if (input_buf[input_buf_sp] == END)

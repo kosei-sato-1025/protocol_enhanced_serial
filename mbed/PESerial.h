@@ -74,7 +74,7 @@ struct PEMessage
 class PESerial
 {
 public:
-    PESerial(Serial &serial);
+    PESerial(PinName tx, PinName rx, int _baud = 9600);
     // 書き込みメソッド
     bool Write(const PEMessage &msg);
     // 読み込みメソッド
@@ -84,7 +84,7 @@ public:
     unsigned char input_buf[256];
 
 private:
-    Serial &serial;
+    Serial *serial;
     unsigned char END;
     unsigned char ESC;
     unsigned char ESC_END;
