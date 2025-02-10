@@ -125,13 +125,13 @@ bool PESerial::Write(const PEMessage &msg)
     {
     case 'B': // char型
         output[1] = 0b01;
-        std::memcpy(&output[2], msg.data.charData, msg.length);
+        std::memcpy(&output[2], msg.data.char_data, msg.length);
         break;
     case 'i': // int型
         output[1] = 0b10;
         for (int i = 0; i < msg.length; ++i)
         {
-            int value = msg.data.intData[i];
+            int value = msg.data.int_data[i];
             for (int j = 0; j < 4; ++j)
             {
                 output[2 + i * 4 + j] = (value >> (24 - j * 8)) & 0xFF;
@@ -142,7 +142,7 @@ bool PESerial::Write(const PEMessage &msg)
         output[1] = 0b11;
         for (int i = 0; i < msg.length; ++i)
         {
-            int value = *(int *)(&msg.data.floatData[i]);
+            int value = *(int *)(&msg.data.float_data[i]);
             for (int j = 0; j < 4; ++j)
             {
                 output[2 + i * 4 + j] = (value >> (24 - j * 8)) & 0xFF;
@@ -182,16 +182,16 @@ bool PESerial::Read(PEMessage &msg)
     {
     case 0b01: // char型
         msg.type_code = 'B';
-        std::memcpy(msg.data.charData, &input_buf[2], length);
+        std::memcpy(msg.data.char_data, &input_buf[2], length);
         break;
     case 0b10: // int型
         msg.type_code = 'i';
         for (int i = 0; i < length; ++i)
         {
-            msg.data.intData[i] = (input_buf[2 + i * 4] << 24) |
-                                  (input_buf[2 + i * 4 + 1] << 16) |
-                                  (input_buf[2 + i * 4 + 2] << 8) |
-                                  input_buf[2 + i * 4 + 3];
+            msg.data.int_data[i] = (input_buf[2 + i * 4] << 24) |
+                                   (input_buf[2 + i * 4 + 1] << 16) |
+                                   (input_buf[2 + i * 4 + 2] << 8) |
+                                   input_buf[2 + i * 4 + 3];
         }
         break;
     case 0b11: // float型
@@ -202,7 +202,7 @@ bool PESerial::Read(PEMessage &msg)
                        (input_buf[2 + i * 4 + 1] << 16) |
                        (input_buf[2 + i * 4 + 2] << 8) |
                        input_buf[2 + i * 4 + 3];
-            msg.data.floatData[i] = *((float *)(&temp));
+            msg.data.float_data[i] = *((float *)(&temp));
         }
         break;
     default:
