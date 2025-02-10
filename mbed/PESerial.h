@@ -82,9 +82,9 @@ public:
     bool WriteRowData(const unsigned char *output, int output_lenght);
     int ReadRowData();
     unsigned char input_buf[256];
+    Serial *serial;
 
 private:
-    Serial *serial;
     unsigned char END;
     unsigned char ESC;
     unsigned char ESC_END;

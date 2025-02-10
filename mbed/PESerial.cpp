@@ -2,7 +2,7 @@
 /*
  * PESerial.cpp
  *
- *  Created on: 2024/2/11
+ *  Created on: 2025/2/11
  *      Author: K.Sato
  *      version: 3.0
  */
@@ -21,6 +21,7 @@ PESerial::PESerial(PinName tx, PinName rx, int _baud) : serial(new Serial(tx, rx
     ESC_ESC = 0x26;
     escape_mode = 0;
     MAX_LEN = 256;
+    input_buf_sp = 0;
 }
 
 /**
