@@ -2,9 +2,9 @@
 /*
  * PESerial.cpp
  *
- *  Created on: 2024/12/8
+ *  Created on: 2024/2/11
  *      Author: K.Sato
- *      version: 2.0
+ *      version: 3.0
  */
 
 #include "PESerial.h"
@@ -14,7 +14,7 @@
  */
 PESerial::PESerial(PinName tx, PinName rx, int _baud) : serial(new Serial(tx, rx))
 {
-	serial->baud(_baud);
+    serial->baud(_baud);
     END = 0x23;
     ESC = 0x24;
     ESC_END = 0x25;

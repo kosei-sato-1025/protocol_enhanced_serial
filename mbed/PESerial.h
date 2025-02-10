@@ -2,9 +2,9 @@
 /*
  * PESerial.h
  *
- *  Created on: 2024/12/8
+ *  Created on: 2024/2/11
  *      Author: K.Sato
- *      version: 2.0
+ *      version: 3.0
  */
 
 #ifndef PESERIAL_H_
