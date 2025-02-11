@@ -18,30 +18,43 @@
 
 ## PCのライブラリ
 各関数の説明
+コンストラクタ
 ```python
-write(id, data, type_code)
+PESerial(port, baudrate, timeout) 
+```
+**入力**
+port：マイコンと接続しているポートをstr型で指定
+baudrate：シリアル通信のボーレート
+timeout：特に関係ない 1でいい
+
+**出力**
+なし
+
+```python
+Write(id, data, type_code)
 ```
 **入力**
 id：8bitで指定する
 data：送りたいデータのlist
-type_code：char型　'B'
-                            int型　'i'
-                            float　'f'
+type_code：
+char型　'B'
+ int型　'i'
+ float　'f'
 
 **出力**
 なし
 
 ```python
-read()
+Read()
 ```
 **入力**
 なし
 
 **出力**
-id, data, type_code
+(id, data, type_code)
 
 ```python
-write_row_data(output)
+WriteRowData(output)
 ```
 **入力**
 bytes型の値
@@ -50,7 +63,7 @@ bytes型の値
 なし
 
 ```python
-read_row_data()
+ReadRowData()
 ```
 **入力**
 なし
@@ -85,17 +98,29 @@ while(1):
         n=0
     else:
         n+=1
-    mbed.write(0x00, [n], 'i') #書き込み方法
+    mbed.Write(0x00, [n], 'i') #書き込み方法
 
-    rmsg = mbed.read() #読み込み方法
+    rmsg = mbed.Read() #読み込み方法
     if(rmsg != False):
         print(rmsg)
 ```
 
 ## mbedのライブラリ
 各関数の説明
+コンストラクタ
 ```c++
-write(const PEMessage& msg)
+PESerial(tx, rx, baudrate);
+```
+**入力**
+tx：シリアル通信のTX　基本PCとの通信なのでUSBTX でいい
+rx：シリアル通信のTX　基本PCとの通信なのでUSBTX でいい
+baudrate：シリアル通信のボーレート
+
+**出力**
+書き込み成功でtrue
+
+```c++
+Write(const PEMessage& msg)
 ```
 **入力**
 送りたいデータの入ったPEMessage型のオブジェクト
@@ -104,7 +129,7 @@ write(const PEMessage& msg)
 書き込み成功でtrue
 
 ```c++
-read(PEMessage& msg)
+Read(PEMessage& msg)
 ```
 **入力**
 受け取ったデータを入れたいPEMessage型のオブジェクト
@@ -114,7 +139,7 @@ read(PEMessage& msg)
 受け取り失敗でfalse
 
 ```c++
-write_row_data(const unsigned char* output, int output_length) 
+WriteRowData(const unsigned char* output, int output_length) 
 ```
 **入力**
 unsigned char型の配列の先頭要素のポインタ
@@ -124,7 +149,7 @@ unsigned char型の配列の先頭要素のポインタ
 書き込み成功でtrue
 
 ```c++
-read_row_data()
+ReadRowData()
 ```
 **入力**
 なし
@@ -160,26 +185,19 @@ length：扱うデータの長さ
 ```c++
 #include "mbed.h"
 #include "PESerial.h"
-#include "QEI.h"
-#include "general_lib.h"
 
-Serial serial(USBTX, USBRX);
-PESerial pc(serial);
-QEI encoder(p28,p27,NC,0,QEI::X4_ENCODING);
+PESerial pc(USBTX, USBRX, 115200);
 
-int enc[1];
-
-int main(){
-	serial.baud(115200);
+int main()
+{
 	PEMessage msg;
-	while(true){
+	while (true)
+	{
 		AdjustCycle(10000);
 
-		enc[0]=encoder.getPulses();
-		pc.write(PEMessage(0x01, enc, 1));
-
-		if(pc.read(msg)){
-			pc.write(msg);
+		if (pc.Read(msg))
+		{
+			pc.Write(msg);
 		}
 	}
 }
@@ -187,7 +205,28 @@ int main(){
 **補足**
 AdjustCycleはgeneral_lib.hに入っている関数でinit.hライブラリからの移植
 
-# 使用上の注意
+```c++
+/*
+ * 関数名	AdjustCycle
+ *
+ * 用途		マイコンの動作周期を調整する
+ *
+ * 引数		int t_us:目的の動作周期(us)
+ *
+ * 戻り値		なし
+ *
+ * 備考		関数実行時、前の実行時からt_us経っていない場合、t_us経つまで待つ
+ * 			すでにt_us経っている場合、led3を点灯する
+ */
+void AdjustCycle(int t_us){
+    if(AdCycle.read_us() == 0) AdCycle.start();
+    
+    while(AdCycle.read_us()<=t_us);
+    AdCycle.reset();
+}
+```
+
+## 使用上の注意
 pc、mbedともに制御周期をAdjustCycleで定めています。
 その理由は、制御周期を決めずに、頻繁に送受信するとpcとmbedのプログラムの実行される周期の違いによりデータの取りこぼしや送り過ぎによるリアルタイム性の低下を招きます。
 必ず、何かしらの手段で制御周期をpcとmbedで同じになるようにしましょう。
@@ -195,3 +234,6 @@ pc、mbedともに制御周期をAdjustCycleで定めています。
 ## クレジット
 - 作成者：佐藤康晴
 - メールアドレス：satokoulego@gmail.com
+
+## 保存場所
+https://github.com/kurt9dai/protocol_enhanced_serial.git
