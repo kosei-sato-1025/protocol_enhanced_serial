@@ -1,5 +1,6 @@
 import serial
 import struct
+import threading
 
 class PESerial:
     """
@@ -31,6 +32,8 @@ class PESerial:
         self.MAX_LEN = 256
         self.input_buf = [0] * self.MAX_LEN
         self.input_sp = 0
+        self.read_row_data = []
+        self.RxIrqFPtr = None
 
         self.Open()
 
@@ -41,6 +44,9 @@ class PESerial:
         """シリアルポートを開く"""
         if not self.serial or not self.serial.is_open:
             self.serial = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=self.timeout)
+            # スレッドを開始
+            thread = threading.Thread(target=self.RxIrqHandler, daemon=True)
+            thread.start()
             print(f"Serial port {self.port} opened.")
 
     def Close(self):
@@ -49,12 +55,14 @@ class PESerial:
             self.serial.close()
             print(f"Serial port {self.port} closed.")
 
-    def ReadRowData(self):
-        """シリアルポートからデータを受信"""
-        if not self.serial or not self.serial.is_open:
-            raise RuntimeError("Serial port is not open.")
-        
-        while True:
+    def Attach(self,fptr):
+        self.RxIrqFPtr = fptr
+
+    def Detach(self):
+        self.RxIrqFPtr = None
+
+    def RxIrqHandler(self):
+        while(True):
             if self.serial.in_waiting > 0:  # データが受信された場合
                 self.input_buf[self.input_sp] = self.serial.read(1)  # 1バイト読み込む
 
@@ -62,9 +70,11 @@ class PESerial:
                 if self.input_buf[self.input_sp] == self.END:
                     temp_sp = self.input_sp
                     self.input_sp = 0
-                    return  b''.join(self.input_buf[:temp_sp])
+                    self.read_row_data = b''.join(self.input_buf[:temp_sp])
+                    if(self.RxIrqFPtr != None):
+                        self.RxIrqFPtr()
                 
-                # エスケープ処理             
+                #  エスケープ処理             
                 elif self.input_buf[self.input_sp] == self.ESC:
                     self.escape_mode = 1
 
@@ -81,19 +91,20 @@ class PESerial:
                 elif self.escape_mode == 1:
                     self.escape_mode = 0
                     self.input_sp = 0
-                    return False
             
                 # それ以外
                 else:
                     if self.input_sp >= self.MAX_LEN-1:
                         self.input_sp = 0
-                        return False
                     
                     self.input_sp += 1
-        
-            else:
-                return False
-    
+
+    def ReadRowData(self):
+        if(self.read_row_data == []):
+            return False
+        else:
+            return self.read_row_data
+
     def WriteRowData(self, output):
         """データをシリアルポートに送信"""
         if not self.serial or not self.serial.is_open:
@@ -167,4 +178,3 @@ class PESerial:
         output = struct.pack(">B", id) + struct.pack(">B", header) + data_bytes
 
         self.WriteRowData(output)
-

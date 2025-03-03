@@ -2,9 +2,9 @@
 /*
  * PESerial.h
  *
- *  Created on: 2024/2/11
+ *  Created on: 2024/3/3
  *      Author: K.Sato
- *      version: 3.0
+ *      version: 4.0
  */
 
 #ifndef PESERIAL_H_
@@ -81,16 +81,21 @@ public:
     bool Read(PEMessage &msg);
     bool WriteRowData(const unsigned char *output, int output_lenght);
     int ReadRowData();
-    unsigned char input_buf[256];
-    Serial *serial;
-
+    void Attach(void (*fptr)(void));
+    void Detach();
+    unsigned char read_row_data[256]; //perfect data
+    int read_row_data_sp; // 今input配列の何番目を指すか
 private:
+    void RxIrqHandler();
+    void (*RxIrqFPtr)(void);
+    Serial *serial;
     unsigned char END;
     unsigned char ESC;
     unsigned char ESC_END;
     unsigned char ESC_ESC;
     bool escape_mode;
     int MAX_LEN;
+    unsigned char input_buf[256];
     int input_buf_sp; // 今input配列の何番目を指すか
 };
 

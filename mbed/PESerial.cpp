@@ -2,9 +2,9 @@
 /*
  * PESerial.cpp
  *
- *  Created on: 2025/2/11
+ *  Created on: 2024/3/3
  *      Author: K.Sato
- *      version: 3.0
+ *      version: 4.0
  */
 
 #include "PESerial.h"
@@ -14,7 +14,7 @@
  */
 PESerial::PESerial(PinName tx, PinName rx, int _baud) : serial(new Serial(tx, rx))
 {
-    serial->baud(_baud);
+	serial->baud(_baud);
     END = 0x23;
     ESC = 0x24;
     ESC_END = 0x25;
@@ -22,6 +22,9 @@ PESerial::PESerial(PinName tx, PinName rx, int _baud) : serial(new Serial(tx, rx
     escape_mode = 0;
     MAX_LEN = 256;
     input_buf_sp = 0;
+    read_row_data_sp = 0;
+    RxIrqFPtr=NULL;
+    serial->attach(this, &PESerial::RxIrqHandler, Serial::RxIrq);
 }
 
 /**
@@ -48,71 +51,6 @@ bool PESerial::WriteRowData(const unsigned char *output, int output_length)
     }
     serial->putc(END);
     return true;
-}
-
-/**
- * @brief
- */
-int PESerial::ReadRowData()
-{
-    while (1)
-    {
-        if (serial->readable())
-        {
-            input_buf[input_buf_sp] = serial->getc();
-
-            // 終端処理
-            if (input_buf[input_buf_sp] == END)
-            { // データ長を計算
-                int temp_sp = input_buf_sp;
-                input_buf_sp = 0;
-                return temp_sp;
-            }
-
-            // エスケープ処理
-            else if (input_buf[input_buf_sp] == ESC)
-            {
-                escape_mode = 1;
-            }
-
-            else if (input_buf[input_buf_sp] == ESC_END && escape_mode == 1)
-            {
-                input_buf[input_buf_sp] = END;
-                input_buf_sp++;
-                escape_mode = 0;
-            }
-
-            else if (input_buf[input_buf_sp] == ESC_ESC && escape_mode == 1)
-            {
-                input_buf[input_buf_sp] = ESC;
-                input_buf_sp++;
-                escape_mode = 0;
-            }
-
-            else if (escape_mode == 1)
-            {
-                escape_mode = 0;
-                input_buf_sp = 0;
-                return false;
-            }
-
-            // その他
-            else
-            {
-                if (input_buf_sp >= MAX_LEN - 1)
-                {
-                    input_buf_sp = 0;
-                    return false;
-                }
-
-                input_buf_sp++;
-            }
-        }
-        else
-        {
-            return false;
-        }
-    }
 }
 
 /**
@@ -166,17 +104,16 @@ bool PESerial::Write(const PEMessage &msg)
  */
 bool PESerial::Read(PEMessage &msg)
 {
-    int input_length = ReadRowData();
-    if (input_length <= 2)
+    if (read_row_data_sp <= 2)
     {
         return false;
     }
 
-    int id = input_buf[0];
-    int length = input_buf[1] >> 2;
-    unsigned char typeCode = input_buf[1] & 0b11;
+    int id = read_row_data[0];
+    int length = read_row_data[1] >> 2;
+    unsigned char typeCode = read_row_data[1] & 0b11;
 
-    if (input_length != 2 + length * ((typeCode == 0b01) ? 1 : 4))
+    if (read_row_data_sp != 2 + length * ((typeCode == 0b01) ? 1 : 4))
     {
         return false;
     }
@@ -214,4 +151,64 @@ bool PESerial::Read(PEMessage &msg)
     msg.id = id;
     msg.length = length;
     return true;
+}
+
+void PESerial::Attach(void (*fptr)(void)){
+	RxIrqFPtr=fptr;
+}
+
+void PESerial::Detach(){
+	RxIrqFPtr=NULL;
+}
+
+void PESerial::RxIrqHandler(){
+    input_buf[input_buf_sp] = serial->getc();
+
+    // 終端処理
+    if (input_buf[input_buf_sp] == END)
+    { // データ長を計算
+    	std::memcpy(read_row_data, input_buf, input_buf_sp);
+        read_row_data_sp = input_buf_sp;
+        input_buf_sp = 0;
+        if(RxIrqFPtr!=NULL){
+        	RxIrqFPtr();
+        }
+    }
+
+    // エスケープ処理
+    else if (input_buf[input_buf_sp] == ESC)
+    {
+        escape_mode = 1;
+    }
+
+    else if (input_buf[input_buf_sp] == ESC_END && escape_mode == 1)
+    {
+        input_buf[input_buf_sp] = END;
+        input_buf_sp++;
+        escape_mode = 0;
+    }
+
+    else if (input_buf[input_buf_sp] == ESC_ESC && escape_mode == 1)
+    {
+        input_buf[input_buf_sp] = ESC;
+        input_buf_sp++;
+        escape_mode = 0;
+    }
+
+    else if (escape_mode == 1)
+    {
+        escape_mode = 0;
+        input_buf_sp = 0;
+    }
+
+    // その他
+    else
+    {
+        if (input_buf_sp >= MAX_LEN - 1)
+        {
+            input_buf_sp = 0;
+        }
+
+        input_buf_sp++;
+    }
 }
