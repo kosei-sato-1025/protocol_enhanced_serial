@@ -10,15 +10,18 @@ def AdjustCycle(t_s):
             setattr(AdjustCycle, "static_count", start_time)
             break
 
-def RxIRQ():
-    rmsg = mbed.Read() #読み込み方法
-    print(rmsg)
+def RxIrq():
+    rmsg = mbed.Read()
+    if(rmsg!=False):
+        print(rmsg)
 
-mbed = PESerial('/dev/tty.usbmodem1102', 115200, 1)
-mbed.Attach(RxIRQ)
+mbed = PESerial('/dev/tty.usbmodem1102', 921600, 1)
+mbed.Attach(RxIrq)
+
+n=0
 
 while(1):
     AdjustCycle(0.01)
-
-    mbed.Write(0x00, [0.1, 0.2, 0.3, 0.4], 'f') #書き込み方法
-    mbed.Write(0x01, [1, 2, 3, 4], 'i') #書き込み方法
+    n=n+1
+    print(n)
+    mbed.Write(0x00, [n,1,2,3,4,5,6,7,8,9,10,11,12,13,141,5,16,17,18,19,20], 'f') #書き込み方法

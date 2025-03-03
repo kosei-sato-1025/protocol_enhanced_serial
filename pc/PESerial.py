@@ -1,6 +1,6 @@
 import serial
 import struct
-import threading
+import serial.threaded
 
 class PESerial:
     """
@@ -33,7 +33,8 @@ class PESerial:
         self.input_buf = [0] * self.MAX_LEN
         self.input_sp = 0
         self.read_row_data = []
-        self.RxIrqFPtr = None
+        self.reader_thread = None
+        self.RxIrqFPtr=None
 
         self.Open()
 
@@ -44,67 +45,80 @@ class PESerial:
         """シリアルポートを開く"""
         if not self.serial or not self.serial.is_open:
             self.serial = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=self.timeout)
-            # スレッドを開始
-            thread = threading.Thread(target=self.RxIrqHandler, daemon=True)
-            thread.start()
             print(f"Serial port {self.port} opened.")
+
+        if not self.reader_thread:
+            self.reader_thread = serial.threaded.ReaderThread(self.serial, lambda: self.SerialReader(self))
+            self.reader_thread.start()
 
     def Close(self):
         """シリアルポートを閉じる"""
+        if self.reader_thread:
+            self.reader_thread.stop()
+            self.reader_thread = None
+
         if self.serial and self.serial.is_open:
             self.serial.close()
             print(f"Serial port {self.port} closed.")
-
-    def Attach(self,fptr):
+    
+    def Attach(self, fptr):
         self.RxIrqFPtr = fptr
 
     def Detach(self):
         self.RxIrqFPtr = None
 
-    def RxIrqHandler(self):
-        while(True):
-            if self.serial.in_waiting > 0:  # データが受信された場合
-                self.input_buf[self.input_sp] = self.serial.read(1)  # 1バイト読み込む
+    class SerialReader(serial.threaded.Protocol):
+        def __init__(self,outer):
+            super().__init__()
+            self.outer=outer
+
+        def data_received(self, data):
+            for byte in data:
+                self.outer.input_buf[self.outer.input_sp] = byte.to_bytes(1, byteorder='big')  # 1バイト読み込む
 
                 # 終端処理
-                if self.input_buf[self.input_sp] == self.END:
-                    temp_sp = self.input_sp
-                    self.input_sp = 0
-                    self.read_row_data = b''.join(self.input_buf[:temp_sp])
-                    if(self.RxIrqFPtr != None):
-                        self.RxIrqFPtr()
+                if self.outer.input_buf[self.outer.input_sp] == self.outer.END:
+                    temp_sp = self.outer.input_sp
+                    self.outer.input_sp = 0
+                    self.outer.read_row_data=b''.join(self.outer.input_buf[:temp_sp])
+                    if(self.outer.RxIrqFPtr != None):
+                        self.outer.RxIrqFPtr()
                 
-                #  エスケープ処理             
-                elif self.input_buf[self.input_sp] == self.ESC:
-                    self.escape_mode = 1
+                # エスケープ処理             
+                elif self.outer.input_buf[self.outer.input_sp] == self.outer.ESC:
+                    self.outer.escape_mode = 1
 
-                elif self.input_buf[self.input_sp] == self.ESC_END and self.escape_mode == 1:
-                    self.input_buf[self.input_sp] = self.END
-                    self.input_sp += 1
-                    self.escape_mode = 0
+                elif self.outer.input_buf[self.outer.input_sp] == self.outer.ESC_END and self.outer.escape_mode == 1:
+                    self.outer.input_buf[self.outer.input_sp] = self.outer.END
+                    self.outer.input_sp += 1
+                    self.outer.escape_mode = 0
             
-                elif self.input_buf[self.input_sp] == self.ESC_ESC and self.escape_mode == 1:
-                    self.input_buf[self.input_sp] = self.ESC
-                    self.input_sp += 1
-                    self.escape_mode = 0
+                elif self.outer.input_buf[self.outer.input_sp] == self.outer.ESC_ESC and self.outer.escape_mode == 1:
+                    self.outer.input_buf[self.outer.input_sp] = self.outer.ESC
+                    self.outer.input_sp += 1
+                    self.outer.escape_mode = 0
 
-                elif self.escape_mode == 1:
-                    self.escape_mode = 0
-                    self.input_sp = 0
+                elif self.outer.escape_mode == 1:
+                    self.outer.escape_mode = 0
+                    self.outer.input_sp = 0
+                    return False
             
                 # それ以外
                 else:
-                    if self.input_sp >= self.MAX_LEN-1:
-                        self.input_sp = 0
+                    if self.outer.input_sp >= self.outer.MAX_LEN-1:
+                        self.outer.input_sp = 0
+                        return False
                     
-                    self.input_sp += 1
+                    self.outer.input_sp += 1
+        
 
     def ReadRowData(self):
-        if(self.read_row_data == []):
-            return False
-        else:
+        """シリアルポートからデータを受信"""
+        if self.read_row_data != []:
             return self.read_row_data
-
+        else:
+            return False
+    
     def WriteRowData(self, output):
         """データをシリアルポートに送信"""
         if not self.serial or not self.serial.is_open:
