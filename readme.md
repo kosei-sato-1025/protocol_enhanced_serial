@@ -236,4 +236,4 @@ pc、mbedともに制御周期をAdjustCycleで定めています。
 - メールアドレス：satokoulego@gmail.com
 
 ## 保存場所
-https://github.com/kurt9dai/protocol_enhanced_serial.git
+https://github.com/kosei-sato-1025/protocol_enhanced_serial.git
